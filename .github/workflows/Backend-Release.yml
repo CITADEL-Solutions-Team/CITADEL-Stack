@@ -1,0 +1,50 @@
+name: Backend Release
+
+# Cut a release by pushing a tag: git tag backend-v1.0.0 && git push origin backend-v1.0.0
+# The "backend-" prefix keeps backend and frontend versions separate in this monorepo.
+on:
+  push:
+    tags: ["backend-v*"]
+
+permissions:
+  contents: write      # create the GitHub Release
+  id-token: write      # sign the provenance attestation (Sigstore, keyless)
+  attestations: write  # store the attestation on GitHub
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./Backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: Backend/go.mod   # exact version from go.mod (1.27.4), not "latest 1.27"
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build (static, reproducible paths, stripped)
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: go build -trimpath -ldflags="-s -w" -o ../dist/citadel-backend-linux-amd64 ./cmd/citadel_server
+
+      - name: Checksums
+        working-directory: ./dist
+        run: sha256sum citadel-backend-linux-amd64 > SHA256SUMS && cat SHA256SUMS
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/citadel-backend-linux-amd64
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ./dist
+        run: gh release create "${{ github.ref_name }}" citadel-backend-linux-amd64 SHA256SUMS --title "${{ github.ref_name }}" --generate-notes
