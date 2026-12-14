@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "citadel-frontend",          // must match the existing Worker's name exactly
+  "compatibility_date": "2026-12-14",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"   // serve dist/404.html with a real 404 status
+  }
+}
